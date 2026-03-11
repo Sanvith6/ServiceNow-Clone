@@ -28,7 +28,7 @@ flowchart TB
     TS -->|POST /automation/run| AS
     AS --> WK
     WK --> AWS
-    WK -->|PATCH /tickets/{id}| TS
+    WK -->|PATCH /tickets/:id| TS
 ```
 
 ## Request Processing Sequence
@@ -44,13 +44,13 @@ sequenceDiagram
     User->>TicketService: POST /tickets (create_server)
     TicketService-->>User: ticket_id, pending_approval
 
-    User->>TicketService: POST /tickets/{id}/approve
+    User->>TicketService: POST /tickets/:id/approve
     TicketService->>TicketService: status=approved -> in_progress
     TicketService->>AutomationService: POST /automation/run
     AutomationService->>Worker: process_ticket(id, instance_type)
     Worker->>AWS: RunInstances
     AWS-->>Worker: instance_id
-    Worker->>TicketService: PATCH /tickets/{id} completed + instance_id
+    Worker->>TicketService: PATCH /tickets/:id completed + instance_id
     TicketService-->>User: completed
 ```
 

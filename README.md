@@ -35,7 +35,7 @@ flowchart LR
     UI --> TS[ticket-service :8000]
     TS -->|POST /automation/run| AS[automation-service :8001]
     AS -->|boto3 RunInstances| AWS[(AWS EC2)]
-    AS -->|PATCH /tickets/{id}| TS
+    AS -->|PATCH /tickets/:id| TS
     TS --> UI
 ```
 
