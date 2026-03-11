@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service Request Console</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --panel: #ffffff;
+      --line: #d9e1ea;
+      --text: #122230;
+      --muted: #5d7185;
+      --brand: #0c6e6f;
+      --brand-dark: #085355;
+      --warning: #936800;
+      --ok: #256f33;
+      --err: #9b1c1c;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--text);
+      background: linear-gradient(140deg, #eaf0f6, #f6f9fc);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: #0f2434;
+      color: #d9e6f0;
+      padding: 20px 16px;
+      border-right: 1px solid #1d3649;
+    }
+
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .menu-item {
+      padding: 11px 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #d9e6f0;
+      text-align: left;
+      width: 100%;
+      cursor: default;
+    }
+
+    .menu-item.active {
+      background: #15364c;
+      border-color: #2b536e;
+      color: #ffffff;
+    }
+
+    .menu-item.disabled {
+      opacity: 0.5;
+    }
+
+    .content {
+      padding: 28px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(17, 34, 51, 0.05);
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--brand-dark);
+    }
+
+    .btn-muted {
+      background: #ecf2f7;
+      color: #1c3244;
+    }
+
+    .msg {
+      margin-top: 12px;
+      font-size: 13px;
+      min-height: 20px;
+    }
+
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--err); }
+    .msg.warn { color: var(--warning); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      border-bottom: 1px solid #e9eff5;
+      padding: 9px 6px;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      border: 1px solid #c7d4df;
+      background: #f8fbfd;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .approve-btn {
+      border: 1px solid #adc3d5;
+      background: #eef6fc;
+      border-radius: 6px;
+      padding: 6px 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .approve-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo">Service Portal</div>
+      <button class="menu-item active">Request Catalog</button>
+      <button class="menu-item">EC2 Provisioning</button>
+      <button class="menu-item disabled">Incidents (demo)</button>
+      <button class="menu-item disabled">Knowledge (demo)</button>
+      <button class="menu-item disabled">Approvals Queue (demo)</button>
+      <button class="menu-item disabled">Reports (demo)</button>
+    </aside>
+
+    <main class="content">
+      <div class="header">
+        <h1>EC2 Request and Approval Console</h1>
+        <div id="serviceStatus" class="status">Checking service...</div>
+      </div>
+
+      <div class="grid">
+        <section class="card">
+          <h2>Create Request</h2>
+          <div class="field">
+            <label>Request Type</label>
+            <select id="requestType">
+              <option value="create_server">create_server</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Instance Type</label>
+            <input id="instanceType" value="t3.micro" />
+          </div>
+          <button id="createBtn" class="btn btn-primary">Create Ticket</button>
+          <div id="createMsg" class="msg"></div>
+        </section>
+
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h2 style="margin:0;">Tickets (Manual Approval)</h2>
+            <button id="refreshBtn" class="btn btn-muted">Refresh</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Status</th>
+                <th>Task</th>
+                <th>Instance</th>
+                <th>Requested</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="ticketRows"></tbody>
+          </table>
+          <div id="tableMsg" class="msg"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const createBtn = document.getElementById("createBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const createMsg = document.getElementById("createMsg");
+    const tableMsg = document.getElementById("tableMsg");
+    const ticketRows = document.getElementById("ticketRows");
+    const serviceStatus = document.getElementById("serviceStatus");
+
+    const format = (text) => (text || "").replaceAll("_", " ");
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/health");
+        if (!res.ok) throw new Error("unhealthy");
+        serviceStatus.textContent = "ticket-service online";
+      } catch (_err) {
+        serviceStatus.textContent = "ticket-service unreachable";
+      }
+    }
+
+    function setCreateMessage(text, kind) {
+      createMsg.className = "msg " + kind;
+      createMsg.textContent = text;
+    }
+
+    function setTableMessage(text, kind) {
+      tableMsg.className = "msg " + kind;
+      tableMsg.textContent = text;
+    }
+
+    async function createTicket() {
+      setCreateMessage("", "");
+      const payload = {
+        request_type: document.getElementById("requestType").value,
+        instance_type: document.getElementById("instanceType").value.trim() || "t3.micro",
+      };
+
+      try {
+        createBtn.disabled = true;
+        const res = await fetch("/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Ticket creation failed");
+        setCreateMessage("Created " + data.ticket_id, "ok");
+        await loadTickets();
+      } catch (err) {
+        setCreateMessage(String(err.message || err), "err");
+      } finally {
+        createBtn.disabled = false;
+      }
+    }
+
+    async function approveTicket(ticketId, button) {
+      setTableMessage("", "");
+      try {
+        button.disabled = true;
+        const res = await fetch("/tickets/" + ticketId + "/approve", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Approval failed");
+        setTableMessage("Approved " + ticketId + ". Automation started.", "ok");
+        await loadTickets();
+        setTimeout(loadTickets, 2000);
+      } catch (err) {
+        setTableMessage("Approve failed for " + ticketId + ": " + String(err.message || err), "err");
+        button.disabled = false;
+      }
+    }
+
+    function rowTemplate(ticket) {
+      const canApprove = ticket.status === "pending_approval";
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td><strong>${ticket.ticket_id}</strong></td>
+        <td><span class="pill">${format(ticket.status)}</span></td>
+        <td><span class="pill">${format(ticket.fulfillment_task_status)}</span></td>
+        <td>${ticket.instance_id || "-"}</td>
+        <td>${ticket.requested_at || "-"}</td>
+        <td>
+          <div class="actions">
+            <button class="approve-btn" ${canApprove ? "" : "disabled"}>Approve</button>
+          </div>
+        </td>
+      `;
+      const approveBtn = row.querySelector(".approve-btn");
+      approveBtn.addEventListener("click", () => approveTicket(ticket.ticket_id, approveBtn));
+      return row;
+    }
+
+    async function loadTickets() {
+      try {
+        const res = await fetch("/tickets");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Unable to load tickets");
+        ticketRows.innerHTML = "";
+        const sorted = [...data].sort((a, b) => b.ticket_id.localeCompare(a.ticket_id));
+        for (const ticket of sorted) {
+          ticketRows.appendChild(rowTemplate(ticket));
+        }
+        if (sorted.length === 0) {
+          setTableMessage("No tickets yet. Create one on the left.", "warn");
+        } else {
+          setTableMessage("", "");
+        }
+      } catch (err) {
+        ticketRows.innerHTML = "";
+        setTableMessage(String(err.message || err), "err");
+      }
+    }
+
+    createBtn.addEventListener("click", createTicket);
+    refreshBtn.addEventListener("click", loadTickets);
+
+    checkHealth();
+    loadTickets();
+    setInterval(loadTickets, 7000);
+  </script>
+</body>
+</html>
