@@ -1,4 +1,4 @@
-# ServiceNow-Style EC2 Request Automation
+# ServiceNow-Style EC2 Request Automation 
 
 ServiceNow-style automation project that simulates enterprise ITSM fulfillment:
 
