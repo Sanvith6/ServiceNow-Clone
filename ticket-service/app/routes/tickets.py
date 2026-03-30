@@ -19,6 +19,7 @@ def create_ticket(payload: CreateTicketRequest) -> Ticket:
             "status": STATUS_PENDING_APPROVAL,
             "fulfillment_task_status": TASK_PENDING,
             "instance_id": None,
+            "bucket_name": None,
             "error_reason": None,
             "requested_at": datetime.now(UTC).isoformat(),
             "approved_at": None,

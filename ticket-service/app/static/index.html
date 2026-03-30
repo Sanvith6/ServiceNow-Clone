@@ -130,6 +130,12 @@
       font-size: 14px;
     }
 
+    .hint {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
     .btn {
       border: none;
       border-radius: 8px;
@@ -224,7 +230,7 @@
     <aside class="sidebar">
       <div class="logo">Service Portal</div>
       <button class="menu-item active">Request Catalog</button>
-      <button class="menu-item">EC2 Provisioning</button>
+      <button class="menu-item">EC2 and S3 Provisioning</button>
       <button class="menu-item disabled">Incidents (demo)</button>
       <button class="menu-item disabled">Knowledge (demo)</button>
       <button class="menu-item disabled">Approvals Queue (demo)</button>
@@ -233,7 +239,7 @@
 
     <main class="content">
       <div class="header">
-        <h1>EC2 Request and Approval Console</h1>
+        <h1>Infrastructure Request and Approval Console</h1>
         <div id="serviceStatus" class="status">Checking service...</div>
       </div>
 
@@ -244,11 +250,13 @@
             <label>Request Type</label>
             <select id="requestType">
               <option value="create_server">create_server</option>
+              <option value="create_bucket">create_bucket</option>
             </select>
           </div>
           <div class="field">
             <label>Instance Type</label>
             <input id="instanceType" value="t3.micro" />
+            <div id="instanceHint" class="hint">Used only for EC2 requests. S3 bucket requests ignore this value.</div>
           </div>
           <button id="createBtn" class="btn btn-primary">Create Ticket</button>
           <div id="createMsg" class="msg"></div>
@@ -263,9 +271,10 @@
             <thead>
               <tr>
                 <th>Ticket</th>
+                <th>Type</th>
                 <th>Status</th>
                 <th>Task</th>
-                <th>Instance</th>
+                <th>Resource</th>
                 <th>Requested</th>
                 <th>Action</th>
               </tr>
@@ -285,8 +294,20 @@
     const tableMsg = document.getElementById("tableMsg");
     const ticketRows = document.getElementById("ticketRows");
     const serviceStatus = document.getElementById("serviceStatus");
+    const requestType = document.getElementById("requestType");
+    const instanceType = document.getElementById("instanceType");
+    const instanceHint = document.getElementById("instanceHint");
 
     const format = (text) => (text || "").replaceAll("_", " ");
+
+    function syncRequestForm() {
+      const isBucket = requestType.value === "create_bucket";
+      instanceType.disabled = isBucket;
+      instanceType.value = isBucket ? "t3.micro" : (instanceType.value || "t3.micro");
+      instanceHint.textContent = isBucket
+        ? "S3 requests will create a globally unique bucket name automatically on approval."
+        : "Used only for EC2 requests. S3 bucket requests ignore this value.";
+    }
 
     async function checkHealth() {
       try {
@@ -311,8 +332,8 @@
     async function createTicket() {
       setCreateMessage("", "");
       const payload = {
-        request_type: document.getElementById("requestType").value,
-        instance_type: document.getElementById("instanceType").value.trim() || "t3.micro",
+        request_type: requestType.value,
+        instance_type: instanceType.value.trim() || "t3.micro",
       };
 
       try {
@@ -351,12 +372,16 @@
 
     function rowTemplate(ticket) {
       const canApprove = ticket.status === "pending_approval";
+      const resourceValue = ticket.request_type === "create_bucket"
+        ? (ticket.bucket_name || "-")
+        : (ticket.instance_id || "-");
       const row = document.createElement("tr");
       row.innerHTML = `
         <td><strong>${ticket.ticket_id}</strong></td>
+        <td><span class="pill">${format(ticket.request_type)}</span></td>
         <td><span class="pill">${format(ticket.status)}</span></td>
         <td><span class="pill">${format(ticket.fulfillment_task_status)}</span></td>
-        <td>${ticket.instance_id || "-"}</td>
+        <td>${resourceValue}</td>
         <td>${ticket.requested_at || "-"}</td>
         <td>
           <div class="actions">
@@ -390,9 +415,11 @@
       }
     }
 
+    requestType.addEventListener("change", syncRequestForm);
     createBtn.addEventListener("click", createTicket);
     refreshBtn.addEventListener("click", loadTickets);
 
+    syncRequestForm();
     checkHealth();
     loadTickets();
     setInterval(loadTickets, 7000);

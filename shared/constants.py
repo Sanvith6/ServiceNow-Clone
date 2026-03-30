@@ -7,6 +7,7 @@ STATUS_COMPLETED = "completed"
 STATUS_FAILED = "failed"
 
 REQUEST_TYPE_CREATE_SERVER = "create_server"
+REQUEST_TYPE_CREATE_BUCKET = "create_bucket"
 
 TASK_PENDING = "pending"
 TASK_RUNNING = "running"

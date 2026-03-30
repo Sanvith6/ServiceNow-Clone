@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from shared.constants import (
+    REQUEST_TYPE_CREATE_BUCKET,
     REQUEST_TYPE_CREATE_SERVER,
     STATUS_APPROVED,
     STATUS_COMPLETED,
@@ -34,7 +35,9 @@ FulfillmentTaskStatus = Literal[
 
 
 class CreateTicketRequest(BaseModel):
-    request_type: Literal[REQUEST_TYPE_CREATE_SERVER] = REQUEST_TYPE_CREATE_SERVER
+    request_type: Literal[REQUEST_TYPE_CREATE_SERVER, REQUEST_TYPE_CREATE_BUCKET] = (
+        REQUEST_TYPE_CREATE_SERVER
+    )
     instance_type: str = Field(default="t3.micro", min_length=3)
 
 
@@ -45,6 +48,7 @@ class Ticket(BaseModel):
     status: TicketStatus
     fulfillment_task_status: FulfillmentTaskStatus
     instance_id: str | None = None
+    bucket_name: str | None = None
     error_reason: str | None = None
     requested_at: str
     approved_at: str | None = None
@@ -56,6 +60,7 @@ class TicketPatch(BaseModel):
     status: TicketStatus | None = None
     fulfillment_task_status: FulfillmentTaskStatus | None = None
     instance_id: str | None = None
+    bucket_name: str | None = None
     error_reason: str | None = None
     approved_at: str | None = None
     automation_triggered_at: str | None = None

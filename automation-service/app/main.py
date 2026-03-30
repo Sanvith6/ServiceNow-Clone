@@ -30,11 +30,17 @@ async def run_automation(
             note="Ticket already processed",
         )
 
-    status, instance_id = await process_ticket(
+    status, instance_id, bucket_name = await process_ticket(
         ticket_id=payload.ticket_id,
+        request_type=payload.request_type,
         instance_type=payload.instance_type,
     )
 
     if status == STATUS_COMPLETED:
         _processed.add(payload.ticket_id)
-    return AutomationRunResponse(ticket_id=payload.ticket_id, status=status, instance_id=instance_id)
+    return AutomationRunResponse(
+        ticket_id=payload.ticket_id,
+        status=status,
+        instance_id=instance_id,
+        bucket_name=bucket_name,
+    )
