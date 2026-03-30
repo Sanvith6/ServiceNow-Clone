@@ -1,17 +1,18 @@
-# ServiceNow-Style EC2 Request Automation 
+# ServiceNow-Style Infrastructure Request Automation
 
-ServiceNow-style automation project that simulates enterprise ITSM fulfillment:
+ServiceNow-style automation project that simulates enterprise ITSM fulfillment for two infrastructure request types:
 
-1. User raises an EC2 provisioning request.
+1. User raises an EC2 server request or an S3 bucket request.
 2. Request is manually approved.
-3. Automation service triggers provisioning.
-4. Ticket is updated with final status and audit fields.
+3. Automation service triggers fulfillment.
+4. Ticket is updated with final status, audit fields, and created resource details.
 
 ## Why This Project
 
 - Demonstrates approval-gated infrastructure automation.
 - Mimics a practical ServiceNow request-to-fulfillment flow.
 - Supports both interview-safe mock mode and real AWS execution mode.
+- Shows how a single request workflow can fulfill different AWS resource types.
 
 ## Demo Screens
 
@@ -34,7 +35,8 @@ flowchart LR
     U[User / Analyst] --> UI[Service Request UI]
     UI --> TS[ticket-service :8000]
     TS -->|POST /automation/run| AS[automation-service :8001]
-    AS -->|boto3 RunInstances| AWS[(AWS EC2)]
+    AS -->|EC2 request| EC2[(AWS EC2)]
+    AS -->|S3 request| S3[(AWS S3)]
     AS -->|PATCH /tickets/:id| TS
     TS --> UI
 ```
@@ -46,14 +48,14 @@ stateDiagram-v2
     [*] --> pending_approval
     pending_approval --> approved: manual approve
     approved --> in_progress: trigger automation
-    in_progress --> completed: EC2 provisioned
+    in_progress --> completed: EC2 instance or S3 bucket created
     in_progress --> failed: validation / trigger / AWS error
 ```
 
 ## Tech Stack
 
 - Backend: FastAPI, Pydantic, httpx
-- Cloud: AWS EC2 via boto3
+- Cloud: AWS EC2 and AWS S3 via boto3
 - Testing: pytest
 - Runtime: Python 3.11
 
@@ -64,6 +66,16 @@ stateDiagram-v2
 - `shared/`: constants shared across services
 - `tests/`: ticket flow and automation behavior tests
 - `docs/images/`: screenshots used in documentation
+
+## Supported Request Types
+
+- `create_server`: provisions an EC2 instance and stores `instance_id`
+- `create_bucket`: provisions an S3 bucket with a globally unique generated name and stores `bucket_name`
+
+Bucket naming pattern:
+
+- `servicenow-<ticket-id>-<random-suffix>`
+- Example: `servicenow-req-101-a1b2c3d4e5`
 
 ## Local Setup
 
@@ -86,12 +98,11 @@ pip install -r requirements-dev.txt
 ### Start ticket-service (Terminal 1)
 
 ```powershell
-cd c:\project\ServiceNow
-.\.venv\Scripts\Activate.ps1
+cd c:\project\ServiceNow\ticket-service
 $env:PYTHONPATH="c:\project\ServiceNow"
 $env:AUTOMATION_URL="http://localhost:8001/automation/run"
 $env:AUTOMATION_API_KEY="local-dev-key"
-python -m uvicorn app.main:app --app-dir ticket-service --host 0.0.0.0 --port 8000
+C:\project\ServiceNow\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
 ### Start automation-service (Terminal 2)
@@ -99,24 +110,34 @@ python -m uvicorn app.main:app --app-dir ticket-service --host 0.0.0.0 --port 80
 Mock mode:
 
 ```powershell
-cd c:\project\ServiceNow
-.\.venv\Scripts\Activate.ps1
+cd c:\project\ServiceNow\automation-service
 $env:PYTHONPATH="c:\project\ServiceNow"
 $env:AUTOMATION_API_KEY="local-dev-key"
+$env:TICKET_SERVICE_URL="http://localhost:8000"
 $env:USE_AWS="false"
-python -m uvicorn app.main:app --app-dir automation-service --host 0.0.0.0 --port 8001
+C:\project\ServiceNow\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
 ```
 
-AWS mode:
+AWS mode using environment variables:
 
 ```powershell
-$env:AUTOMATION_API_KEY="local-dev-key"
-$env:USE_AWS="true"
+cd c:\project\ServiceNow\automation-service
+$env:PYTHONPATH="c:\project\ServiceNow"
+$env:AWS_ACCESS_KEY_ID="<your-access-key>"
+$env:AWS_SECRET_ACCESS_KEY="<your-secret-key>"
 $env:AWS_REGION="us-east-1"
-$env:AWS_DEFAULT_REGION="us-east-1"
-$env:AWS_AMI_ID="ami-xxxxxxxxxxxxxxxxx"
-python -m uvicorn app.main:app --app-dir automation-service --host 0.0.0.0 --port 8001
+Remove-Item Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
+$env:AUTOMATION_API_KEY="local-dev-key"
+$env:TICKET_SERVICE_URL="http://localhost:8000"
+$env:USE_AWS="true"
+C:\project\ServiceNow\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
 ```
+
+Notes:
+
+- `AWS_AMI_ID` is required only for `create_server` requests.
+- `AWS_AMI_ID` is not required for `create_bucket` requests.
+- If you use temporary AWS credentials, set `AWS_SESSION_TOKEN` as well.
 
 Open UI:
 
@@ -128,6 +149,7 @@ Open UI:
 - `POST /tickets/{ticket_id}/approve` approve and trigger automation
 - `GET /tickets` list requests
 - `GET /tickets/{ticket_id}` get request details
+- `PATCH /tickets/{ticket_id}` callback update endpoint used by automation-service
 - `GET /health` service health
 
 ## Ticket Audit Fields
@@ -135,7 +157,8 @@ Open UI:
 - `status`: `pending_approval -> approved -> in_progress -> completed|failed`
 - `fulfillment_task_status`: `pending -> running -> success|failed`
 - `requested_at`, `approved_at`, `automation_triggered_at`, `completed_at`
-- `instance_id` on success
+- `instance_id` for EC2 success
+- `bucket_name` for S3 success
 - `error_reason` on failure
 
 ## Validation

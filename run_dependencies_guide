@@ -1,0 +1,277 @@
+Project Dependencies And Run Guide
+
+Purpose
+
+This file explains:
+- what dependencies are used,
+- what environment variables are needed,
+- what commands to run,
+- how to start both services correctly,
+- what inputs are passed while starting them,
+- how EC2 and S3 requests differ.
+
+Project Structure
+
+- `ticket-service` handles ticket creation, approval, ticket state, and UI.
+- `automation-service` handles fulfillment, provisioning, and callback updates.
+- `shared` contains constants used by both services.
+
+Python Version
+
+- Python `3.11` is expected for this project.
+
+Main Dependencies
+
+`ticket-service` dependencies:
+- `fastapi`
+- `uvicorn`
+- `httpx`
+- `pydantic`
+
+`automation-service` dependencies:
+- `fastapi`
+- `uvicorn`
+- `httpx`
+- `pydantic`
+- `boto3`
+
+Dev/Test dependencies:
+- `pytest`
+
+Install Commands
+
+Run these from the project root:
+
+```powershell
+cd c:\project\ServiceNow
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r ticket-service\requirements.txt
+pip install -r automation-service\requirements.txt
+pip install -r requirements-dev.txt
+```
+
+Environment Variables Used
+
+Shared or important variables:
+
+`PYTHONPATH`
+- Value: `c:\project\ServiceNow`
+- Why needed: allows imports like `from shared.constants import ...`
+
+`AUTOMATION_API_KEY`
+- Example: `local-dev-key`
+- Used by:
+  - `ticket-service` when calling automation-service
+  - `automation-service` when validating the incoming trigger
+- Why needed: protects the automation endpoint from unauthorized calls
+
+Environment variables for `ticket-service`
+
+`AUTOMATION_URL`
+- Example: `http://localhost:8001/automation/run`
+- Why needed: tells `ticket-service` where to send the automation trigger after approval
+
+`AUTOMATION_API_KEY`
+- Example: `local-dev-key`
+- Why needed: sent in the `x-api-key` header when calling `automation-service`
+
+Environment variables for `automation-service`
+
+`AUTOMATION_API_KEY`
+- Example: `local-dev-key`
+- Why needed: validates trigger requests coming from `ticket-service`
+
+`USE_AWS`
+- Values:
+  - `false` for mock mode
+  - `true` for real AWS provisioning
+- Why needed: controls whether the service returns mock resource identifiers or actually creates AWS resources
+
+`TICKET_SERVICE_URL`
+- Default: `http://localhost:8000`
+- Why needed: tells `automation-service` where to send the PATCH callback after provisioning
+
+AWS-specific environment variables for real AWS mode
+
+`AWS_ACCESS_KEY_ID`
+- Example: your personal access key
+- Why needed: authenticates AWS API calls when using env-based credentials
+
+`AWS_SECRET_ACCESS_KEY`
+- Example: your personal secret key
+- Why needed: authenticates AWS API calls when using env-based credentials
+
+`AWS_SESSION_TOKEN`
+- Needed only for temporary credentials
+- Why needed: required if credentials come from STS, SSO, or another temporary session
+
+`AWS_REGION`
+- Example: `us-east-1`
+- Why needed: region where AWS resources should be created
+
+`AWS_AMI_ID`
+- Example: `ami-0123456789abcdef0`
+- Why needed: required only for EC2 server requests when `USE_AWS=true`
+- Not needed for S3 bucket requests
+
+AWS credentials:
+- should not be stored in this repo
+- should come from local environment variables or local AWS CLI config
+- should be rotated immediately if exposed
+
+Inputs Passed During Automation Trigger
+
+When `ticket-service` approves a request, it sends this payload to `automation-service`:
+
+EC2 request:
+
+```json
+{
+  "ticket_id": "REQ-101",
+  "instance_type": "t3.micro",
+  "request_type": "create_server"
+}
+```
+
+S3 request:
+
+```json
+{
+  "ticket_id": "REQ-102",
+  "instance_type": "t3.micro",
+  "request_type": "create_bucket"
+}
+```
+
+Important header:
+
+```text
+x-api-key: local-dev-key
+```
+
+How To Start The Services
+
+Step 1: open Terminal 1 for `ticket-service`
+
+```powershell
+cd c:\project\ServiceNow\ticket-service
+$env:PYTHONPATH="c:\project\ServiceNow"
+$env:AUTOMATION_URL="http://localhost:8001/automation/run"
+$env:AUTOMATION_API_KEY="local-dev-key"
+C:\project\ServiceNow\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+What this command does:
+- starts `ticket-service`
+- binds it to port `8000`
+- lets it call `automation-service` after approval
+
+Step 2: open Terminal 2 for `automation-service` in mock mode
+
+```powershell
+cd c:\project\ServiceNow\automation-service
+$env:PYTHONPATH="c:\project\ServiceNow"
+$env:AUTOMATION_API_KEY="local-dev-key"
+$env:USE_AWS="false"
+$env:TICKET_SERVICE_URL="http://localhost:8000"
+C:\project\ServiceNow\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
+```
+
+What this command does:
+- starts `automation-service`
+- runs in mock mode
+- no real AWS resource is created
+- returns a fake instance ID for EC2 or a generated bucket name for S3
+
+Step 3: start `automation-service` in real AWS mode
+
+```powershell
+cd c:\project\ServiceNow\automation-service
+$env:PYTHONPATH="c:\project\ServiceNow"
+$env:AWS_ACCESS_KEY_ID="<your-access-key>"
+$env:AWS_SECRET_ACCESS_KEY="<your-secret-key>"
+$env:AWS_REGION="us-east-1"
+Remove-Item Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
+$env:AUTOMATION_API_KEY="local-dev-key"
+$env:USE_AWS="true"
+$env:TICKET_SERVICE_URL="http://localhost:8000"
+C:\project\ServiceNow\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
+```
+
+If you want to run EC2 requests as well, add a valid AMI:
+
+```powershell
+$env:AWS_AMI_ID="ami-0123456789abcdef0"
+```
+
+What this command does:
+- starts the same automation service
+- switches fulfillment from mock mode to real AWS mode
+- uses env-provided AWS credentials
+- supports S3 directly and EC2 when a valid AMI is set
+
+Step 4: open the UI
+
+Open:
+
+```text
+http://localhost:8000/
+```
+
+Important Run Notes
+
+- `ticket-service` should be started on port `8000`
+- `automation-service` should be started on port `8001`
+- both services must use the same `AUTOMATION_API_KEY`
+- `ticket-service` must know the correct `AUTOMATION_URL`
+- `automation-service` must know the correct `TICKET_SERVICE_URL`
+- if `USE_AWS=true` and you submit an EC2 request without `AWS_AMI_ID`, provisioning will fail
+- if AWS credentials are invalid, both EC2 and S3 AWS calls will fail
+- S3 bucket names are global in AWS, so the service generates a unique name automatically
+
+Quick Manual Test Commands
+
+Create and approve an S3 ticket:
+
+```powershell
+$ticket = Invoke-RestMethod -Method Post -Uri "http://localhost:8000/tickets" -ContentType "application/json" -Body '{"request_type":"create_bucket","instance_type":"t3.micro"}'
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/tickets/$($ticket.ticket_id)/approve"
+Invoke-RestMethod -Method Get -Uri "http://localhost:8000/tickets/$($ticket.ticket_id)"
+```
+
+Create and approve an EC2 ticket:
+
+```powershell
+$ticket = Invoke-RestMethod -Method Post -Uri "http://localhost:8000/tickets" -ContentType "application/json" -Body '{"request_type":"create_server","instance_type":"t3.micro"}'
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/tickets/$($ticket.ticket_id)/approve"
+Invoke-RestMethod -Method Get -Uri "http://localhost:8000/tickets/$($ticket.ticket_id)"
+```
+
+Test Command
+
+To run tests:
+
+```powershell
+cd c:\project\ServiceNow
+.\.venv\Scripts\Activate.ps1
+python -m pytest -q
+```
+
+Quick Startup Summary
+
+For normal local demo:
+1. Start `ticket-service` on `8000`
+2. Start `automation-service` on `8001` with `USE_AWS=false`
+3. Open `http://localhost:8000/`
+4. Create either an EC2 or S3 ticket
+5. Approve it
+6. Watch the ticket move to `completed` or `failed`
+
+For real AWS demo:
+1. Start `ticket-service`
+2. Start `automation-service` with `USE_AWS=true`
+3. Set valid AWS credentials through environment variables
+4. Add `AWS_AMI_ID` only if you are testing EC2
+5. Approve a ticket
+6. Verify the created resource in AWS
